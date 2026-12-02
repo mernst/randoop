@@ -49,7 +49,7 @@ public class SequenceCheckRepTest {
     boolean originalDebugChecks = GenInputsAbstract.debug_checks;
     try {
       GenInputsAbstract.debug_checks = true;
-      assertThrows(IllegalArgumentException.class, () -> illTypedSequence());
+      assertThrows(IllegalArgumentException.class, SequenceCheckRepTest::illTypedSequence);
 
       GenInputsAbstract.debug_checks = false;
       Sequence illTyped = illTypedSequence();

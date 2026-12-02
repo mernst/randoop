@@ -12,6 +12,7 @@ public class FlakyStore<E> {
     store = new ArrayList[1];
   }
 
+  @SuppressWarnings("PMD.LooseCoupling") // the overloads differ in their parameter's class
   public boolean assign(ArrayList<E> list) {
     store[0] = list;
     return true;

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import org.junit.Test;
 
+@SuppressWarnings("PMD.LooseCoupling") // the fields' declared types are the subject of the tests
 public class InstantiatedTypeTest {
 
   /**
@@ -219,15 +220,15 @@ public class InstantiatedTypeTest {
   }
 
   /** A field whose type is a member class, with a wildcard, of {@code Outer<String>}. */
-  @SuppressWarnings("UnusedVariable")
+  @SuppressWarnings("unused")
   private Outer<String>.Inner<?> stringOuterWildcardInner;
 
   /** A field whose type is a member class, with a wildcard, of {@code Outer<Integer>}. */
-  @SuppressWarnings("UnusedVariable")
+  @SuppressWarnings("unused")
   private Outer<Integer>.Inner<?> integerOuterWildcardInner;
 
   /** A field whose type is a member class, with a wildcard, of {@code Outer<?>}. */
-  @SuppressWarnings("UnusedVariable")
+  @SuppressWarnings("unused")
   private Outer<?>.Inner<?> wildcardOuterWildcardInner;
 
   @Test
@@ -580,7 +581,7 @@ public class InstantiatedTypeTest {
    *
    * @param <T> a type parameter that the supertype does not use
    */
-  @SuppressWarnings("rawtypes")
+  @SuppressWarnings({"rawtypes", "PMD.OverrideBothEqualsAndHashCodeOnComparable"}) // test input
   private static class RawComparable<T> implements Comparable<RawComparable> {
     @Override
     public int compareTo(RawComparable other) {
@@ -817,11 +818,11 @@ public class InstantiatedTypeTest {
   }
 
   /** A field of type {@code Comparator<? super String>}. */
-  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  @SuppressWarnings("unused") // the field is read reflectively
   private static Comparator<? super String> superStringComparator;
 
   /** A field of type {@code Comparator<? extends String>}. */
-  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  @SuppressWarnings("unused") // the field is read reflectively
   private static Comparator<? extends String> extendsStringComparator;
 
   /**

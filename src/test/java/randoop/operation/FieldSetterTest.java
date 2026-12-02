@@ -135,7 +135,7 @@ public class FieldSetterTest {
         new TypedTermOperation(
             new NonreceiverTerm(JavaTypes.INT_TYPE, 24), new TypeTuple(), JavaTypes.INT_TYPE);
     Sequence seq1 = seq0.extend(initOp, new ArrayList<Variable>());
-    ArrayList<Variable> vars = new ArrayList<>();
+    List<Variable> vars = new ArrayList<>();
     vars.add(new Variable(seq1, 0));
     vars.add(new Variable(seq1, 1));
     Statement st_op = new Statement(op);

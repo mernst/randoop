@@ -316,6 +316,7 @@ public class CaptureConversionTest {
   }
 
   /** A field whose type has a wildcard type argument. */
+  @SuppressWarnings("PMD.LooseCoupling") // the field's type is the subject of a test
   public ArrayList<?> wildcardField;
 
   /**
@@ -500,7 +501,7 @@ public class CaptureConversionTest {
   }
 
   /** A field of type {@code List<? super String>}. */
-  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  @SuppressWarnings("unused") // the field is read reflectively
   private static List<? super String> superStringList;
 
   /**

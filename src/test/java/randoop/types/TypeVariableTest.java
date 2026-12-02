@@ -111,6 +111,7 @@ public class TypeVariableTest {
   static class ComparableToListBound<X extends Comparable<Y>, Y extends List<X>> {}
 
   /** A class that satisfies the bounds of {@link ComparableToListBound}, with Y := ArrayList. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   abstract static class ComparableToListOfSelf
       implements Comparable<ArrayList<ComparableToListOfSelf>> {}
 
@@ -147,6 +148,10 @@ public class TypeVariableTest {
    * @param <SELF> the type of this assertion
    * @param <ACTUAL> the type of the value under test
    */
+  @SuppressWarnings({
+    "PMD.AbstractClassWithoutAbstractMethod", // imitates a fluent assertion library
+    "PMD.TypeParameterNamingConventions" // imitates a fluent assertion library
+  })
   abstract static class AbstractAssert<SELF extends AbstractAssert<SELF, ACTUAL>, ACTUAL> {}
 
   /** A concrete instantiation of {@link AbstractAssert}. */
@@ -249,10 +254,12 @@ public class TypeVariableTest {
   static class PartiallySubstitutedRecursiveBound<K, V extends Map<K, List<V>>, W extends V> {}
 
   /** A map from {@code Integer} to lists of itself. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   abstract static class IntegerKeyedMapOfSelf
       implements Map<Integer, List<IntegerKeyedMapOfSelf>> {}
 
   /** A map from {@code String} to lists of itself. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   abstract static class StringKeyedMapOfSelf implements Map<String, List<StringKeyedMapOfSelf>> {}
 
   @Test
@@ -1565,7 +1572,7 @@ public class TypeVariableTest {
   static class SelfArrayBound<T extends Map<T, T[]>> {}
 
   /** A class that satisfies the bound of {@link SelfArrayBound}. */
-  @SuppressWarnings("serial")
+  @SuppressWarnings({"serial", "PMD.LooseCoupling"}) // the supertype mentions this class
   static class SelfArrayMap extends HashMap<SelfArrayMap, SelfArrayMap[]> {}
 
   /**
@@ -1576,7 +1583,7 @@ public class TypeVariableTest {
   static class ArrayWildcardBound<T extends Collection<? extends T[]>> {}
 
   /** A class that satisfies the bound of {@link ArrayWildcardBound}. */
-  @SuppressWarnings("serial")
+  @SuppressWarnings({"serial", "PMD.LooseCoupling"}) // the supertype mentions this class
   static class ArrayCollection extends ArrayList<ArrayCollection[]> {}
 
   @Test
@@ -1780,6 +1787,7 @@ public class TypeVariableTest {
       K, V extends Map<K, List<V>>, W extends V, Y extends List<V>> {}
 
   /** A map whose keys are integers. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   abstract static class IntegerKeyedMap implements Map<Integer, List<IntegerKeyedMap>> {}
 
   /**
@@ -1970,7 +1978,7 @@ public class TypeVariableTest {
 
   /** Fields whose types are non-generic member classes of parameterized types. */
   @SuppressWarnings("UnusedVariable") // the fields are read reflectively
-  abstract static class MemberClassFields {
+  static class MemberClassFields {
     /** A member class whose owner has argument {@code String}. */
     OuterWithMemberClass<String>.Inner stringInner;
 
@@ -2361,6 +2369,7 @@ public class TypeVariableTest {
   static class MapValueBoundedBySibling<X, U extends X, V extends Map<V, U>> {}
 
   /** A map whose values are integers. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   abstract static class IntegerValuedMap implements Map<IntegerValuedMap, Integer> {}
 
   /**

@@ -127,7 +127,7 @@ public class TypeInstantiatorTest {
   }
 
   /** A field of type {@code Comparator<? super String>}. */
-  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  @SuppressWarnings("unused") // the field is read reflectively
   private static Comparator<? super String> superStringComparator;
 
   /**
@@ -211,11 +211,11 @@ public class TypeInstantiatorTest {
   public static <S> void takeGeneric(Outer<S>.A a) {}
 
   /** A field of type {@code Outer<String>.A}. */
-  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  @SuppressWarnings("unused") // the field is read reflectively
   private static Outer<String>.A stringA;
 
   /** A field of type {@code Outer<?>.A}. */
-  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  @SuppressWarnings("unused") // the field is read reflectively
   private static Outer<?>.A wildcardA;
 
   /**
@@ -349,6 +349,7 @@ public class TypeInstantiatorTest {
   }
 
   /** A map whose values are of the map's own type. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   private static class Node extends HashMap<String, Node> {
     /** ID for serializing this class. */
     private static final long serialVersionUID = 20261025;
@@ -361,7 +362,7 @@ public class TypeInstantiatorTest {
    * @param <V> the element type
    * @param list a list
    */
-  @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"}) // used via reflection
+  @SuppressWarnings("unused") // used via reflection
   private static <K, V extends Map<K, V>> void kOnlyInBound(List<V> list) {}
 
   /**
@@ -436,6 +437,7 @@ public class TypeInstantiatorTest {
     List<Object> objects;
 
     /** A list of nodes. */
+    @SuppressWarnings("PMD.LooseCoupling") // the field's type is the subject of a test
     List<Node> nodes;
   }
 
@@ -548,7 +550,7 @@ public class TypeInstantiatorTest {
    * @param <T> the element type
    * @param list a list
    */
-  @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"}) // used via reflection
+  @SuppressWarnings("unused") // used via reflection
   private static <T extends Number> void consume(List<? super T> list) {}
 
   /**
@@ -588,7 +590,7 @@ public class TypeInstantiatorTest {
    * @param <T> the key and value type of {@code S}
    * @param list a list
    */
-  @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"}) // used via reflection
+  @SuppressWarnings("unused") // used via reflection
   private static <S extends Map<T, T>, T> void repeatedInBound(List<S> list) {}
 
   /**
@@ -641,12 +643,14 @@ public class TypeInstantiatorTest {
   }
 
   /** A map whose value type has different key and value types, so it is not a {@code Map<T, T>}. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   private static class Mixed extends HashMap<Mixed, Map<String, Integer>> {
     /** ID for serializing this class. */
     private static final long serialVersionUID = 20261126;
   }
 
   /** A map whose value type has the same key and value types, {@code Map<String, String>}. */
+  @SuppressWarnings("PMD.LooseCoupling") // the supertype mentions this class
   private static class Same extends HashMap<Same, Map<String, String>> {
     /** ID for serializing this class. */
     private static final long serialVersionUID = 20261126;
@@ -756,7 +760,7 @@ public class TypeInstantiatorTest {
    * @param xs a list
    * @return a list
    */
-  @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"}) // used via reflection
+  @SuppressWarnings("unused") // used via reflection
   private static <K, S extends Iterable<K>> List<S> fromList(List<K> xs) {
     return new ArrayList<>();
   }
@@ -1026,7 +1030,7 @@ public class TypeInstantiatorTest {
    * @param iterables a list of iterables
    * @return an element of an iterable
    */
-  @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"}) // used via reflection
+  @SuppressWarnings("unused") // used via reflection
   private static <K, S extends Iterable<K>> @Nullable K firstOf(List<S> iterables) {
     return null;
   }
@@ -1130,7 +1134,7 @@ public class TypeInstantiatorTest {
   }
 
   /** A field whose type's type argument has a wildcard argument. */
-  @SuppressWarnings("unused")
+  @SuppressWarnings({"unused", "PMD.LooseCoupling"})
   private static List<ArrayList2<?>> wildcardArrayLists;
 
   /**
@@ -1140,7 +1144,7 @@ public class TypeInstantiatorTest {
    * @param list a list
    * @return an element of the list
    */
-  @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"}) // used via reflection
+  @SuppressWarnings("unused") // used via reflection
   private static <T> @Nullable T pick(List<? extends T> list) {
     return null;
   }

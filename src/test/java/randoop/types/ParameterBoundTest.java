@@ -353,12 +353,12 @@ public class ParameterBoundTest {
       T extends Map<T, GenericOuter<String>.NonGenericInner>> {}
 
   /** A map whose value type has the same owner type as the bound of RecursiveMemberClassBound. */
-  @SuppressWarnings("serial")
+  @SuppressWarnings({"serial", "PMD.LooseCoupling"}) // the supertype mentions this class
   private static class SameOwnerMap
       extends HashMap<SameOwnerMap, GenericOuter<String>.NonGenericInner> {}
 
   /** A map whose value type has another owner type than the bound of RecursiveMemberClassBound. */
-  @SuppressWarnings("serial")
+  @SuppressWarnings({"serial", "PMD.LooseCoupling"}) // the supertype mentions this class
   private static class OtherOwnerMap
       extends HashMap<OtherOwnerMap, GenericOuter<Integer>.NonGenericInner> {}
 

@@ -164,7 +164,7 @@ public class LazyParameterBoundTest {
   static class ConcreteArrayArgumentBound<T extends List<Map<T, String[]>[]>> {}
 
   /** A class that satisfies the bound of {@link ConcreteArrayArgumentBound}. */
-  @SuppressWarnings("serial")
+  @SuppressWarnings({"serial", "PMD.LooseCoupling"}) // the supertype mentions this class
   static class ConcreteArrayArgumentList
       extends ArrayList<Map<ConcreteArrayArgumentList, String[]>[]> {}
 
