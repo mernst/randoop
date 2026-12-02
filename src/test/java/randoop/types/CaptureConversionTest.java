@@ -2,6 +2,9 @@ package randoop.types;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -344,6 +347,9 @@ public class CaptureConversionTest {
      * @param <U> the type parameter of the member class
      */
     public class Inner<U> {}
+
+    /** A non-generic member class. */
+    public class Plain {}
   }
 
   /**
@@ -371,6 +377,66 @@ public class CaptureConversionTest {
     InstantiatedType capturedType = memberType.applyCaptureConversion();
     assertFalse(capturedType.hasWildcardArgument());
     assertTrue(((InstantiatedType) capturedType.enclosingType).hasCaptureVariable());
+    // The capture variable is only in the enclosing type, not in a type argument of the member.
+    assertFalse(memberType.hasCaptureVariable());
+    assertTrue(capturedType.hasCaptureVariable());
+  }
+
+  /**
+   * Tests that capture conversion of a non-generic member class whose enclosing type has a wildcard
+   * does not side-effect the member type, which substitution can return unchanged.
+   */
+  @Test
+  public void wildcardInEnclosingTypeOfNonGenericMemberTest() throws NoSuchFieldException {
+    ClassOrInterfaceType wildcardOuter =
+        (ClassOrInterfaceType)
+            Type.forType(
+                CaptureConversionTest.class.getField("wildcardOuterField").getGenericType());
+    NonParameterizedType memberType = new NonParameterizedType(Outer.Plain.class);
+    memberType.enclosingType = wildcardOuter;
+
+    NonParameterizedType substituted = memberType.substitute(new Substitution());
+    NonParameterizedType capturedType = substituted.applyCaptureConversion();
+
+    assertNotSame(memberType, capturedType);
+    assertSame(wildcardOuter, memberType.enclosingType);
+    assertTrue(((InstantiatedType) capturedType.enclosingType).hasCaptureVariable());
+    assertFalse(((InstantiatedType) memberType.enclosingType).hasCaptureVariable());
+    assertTrue(capturedType.hasCaptureVariable());
+    assertFalse(memberType.hasCaptureVariable());
+  }
+
+  /** A field whose type has a wildcard type argument with an upper bound. */
+  public List<? extends Number> numberListField;
+
+  /** A field whose type has two wildcard type arguments. */
+  public Map<?, ?> wildcardMapField;
+
+  /**
+   * Tests that capture conversion does not convert a capture variable that is already a type
+   * argument, as in {@code Map<?, CAP>}. Converting it again would change the bound of the capture
+   * variable, which other types share.
+   */
+  @Test
+  public void existingCaptureVariableArgumentTest() throws NoSuchFieldException {
+    InstantiatedType numberList =
+        (InstantiatedType)
+            Type.forType(CaptureConversionTest.class.getField("numberListField").getGenericType());
+    CaptureTypeVariable capture = getCaptureVariable(numberList.applyCaptureConversion());
+    ParameterBound captureUpperBound = capture.getUpperTypeBound();
+
+    InstantiatedType wildcardMap =
+        (InstantiatedType)
+            Type.forType(CaptureConversionTest.class.getField("wildcardMapField").getGenericType());
+    InstantiatedType mapType =
+        new InstantiatedType(
+            wildcardMap.getGenericClassType(),
+            Arrays.asList(wildcardMap.getTypeArguments().get(0), TypeArgument.forType(capture)));
+
+    InstantiatedType capturedType = mapType.applyCaptureConversion();
+    assertSame(
+        capture, ((ReferenceArgument) capturedType.getTypeArguments().get(1)).getReferenceType());
+    assertSame(captureUpperBound, capture.getUpperTypeBound());
   }
 
   /**
@@ -431,5 +497,26 @@ public class CaptureConversionTest {
     TypeTuple inputTypes = op.getInputTypes();
     assertEquals(inputTypes.size(), 2);
     return (InstantiatedType) inputTypes.get(1);
+  }
+
+  /** A field of type {@code List<? super String>}. */
+  @SuppressWarnings("UnusedVariable") // the field is read reflectively
+  private static List<? super String> superStringList;
+
+  /**
+   * Tests that a type with a wildcard argument does not instantiate its own capture conversion. A
+   * capture variable stands for an unknown type, and the wildcard type {@code List<? super String>}
+   * is not a {@code List} of that unknown type.
+   */
+  @Test
+  public void testWildcardTypeIsNotInstantiationOfCapture() throws NoSuchFieldException {
+    InstantiatedType superStringListType =
+        (InstantiatedType)
+            Type.forType(
+                CaptureConversionTest.class.getDeclaredField("superStringList").getGenericType());
+    InstantiatedType captured = superStringListType.applyCaptureConversion();
+    assertTrue(captured.hasCaptureVariable());
+    assertFalse(superStringListType.isInstantiationOf(captured));
+    assertNull(superStringListType.getInstantiatingSubstitution(captured));
   }
 }

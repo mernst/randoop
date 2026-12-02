@@ -22,8 +22,9 @@ import org.plumelib.util.CollectionsPlume;
  * Type bounds for wildcards may be any reference type, which includes type variables, so the {@link
  * ParameterBound} class hierarchy is simplified to use these {@link ReferenceType} objects as
  * bounds. Intersection types (which include the greatest lower bound construction used in capture
- * conversion) are explicitly represented. And, recursive type bounds are avoided by holding any
- * {@code java.lang.reflect.Type} with variables as a {@link LazyParameterBound}.
+ * conversion) are explicitly represented. And, recursive type bounds are avoided by holding as a
+ * {@link LazyParameterBound} any {@code java.lang.reflect.Type} that has a type variable that would
+ * make the bound recursive.
  *
  * <p>Type parameters only have upper bounds, but variables introduced by capture conversion can
  * have lower bounds. This class and its subclasses can represent both, with the default lower bound
@@ -77,9 +78,23 @@ public abstract class ParameterBound {
   }
 
   /**
-   * Creates a {@code ParameterBound} object from a single {@code java.lang.reflect.Type}. Tests for
-   * types that are represented by {@code Class} objects, or {@code
-   * java.lang.reflect.ParameterizedType} objects.
+   * Returns a {@code ParameterBound} for a single {@code java.lang.reflect.Type}. The result is an
+   * eager bound if the type is a type variable, or if it is a class, parameterized type, or generic
+   * array type that has no type variable in the sense of {@link #hasTypeVariable}. Otherwise, the
+   * result is a {@link LazyParameterBound}.
+   *
+   * <p>A non-generic member class of a generic class, as in {@code Outer<String>.Inner}, and a
+   * generic array type of such a class, as in {@code Outer<String>.Inner[]}, follow the same rule.
+   * The conversion of such a class to a {@link ReferenceType}, by {@link
+   * ClassOrInterfaceType#forType}, is a non-parameterized type that keeps the owner type, such as
+   * {@code Outer<String>}, as the conversion of any argument type does. An eager bound compares
+   * such a class with an argument type by the subtype relation, so the bound and argument types are
+   * compared consistently.
+   *
+   * <p>The owner type can have a type variable, as in {@code Outer<K>.Inner}. If that type variable
+   * requires a lazy bound, then the result is a {@link LazyParameterBound}, which applies the
+   * substitution to the owner type and then compares the class with an argument type by subtyping.
+   * Otherwise, the result is an eager bound, which also applies the substitution to the owner type.
    *
    * @param variableSet the set of type variables bound by this type
    * @param type the type for type bound
@@ -87,24 +102,44 @@ public abstract class ParameterBound {
    */
   /*package*/ static ParameterBound forType(
       Set<java.lang.reflect.TypeVariable<?>> variableSet, java.lang.reflect.Type type) {
-    if (type instanceof java.lang.reflect.ParameterizedType) {
-      if (!hasTypeVariable(type, variableSet)) {
-        return new EagerReferenceBound(ParameterizedType.forType(type));
-      }
+    if (isTypeVariable(type)) {
+      return new EagerReferenceBound(TypeVariable.forType(type));
+    }
+    if (!(type instanceof Class<?>
+        || type instanceof java.lang.reflect.ParameterizedType
+        || type instanceof java.lang.reflect.GenericArrayType)) {
       return new LazyParameterBound(type);
     }
-    if (type instanceof Class<?>) {
-      return new EagerReferenceBound(ClassOrInterfaceType.forType(type));
+    if (hasTypeVariable(type, variableSet)) {
+      return new LazyParameterBound(type);
     }
-    if (isTypeVariable(type)) {
-      TypeVariable eagerBound = TypeVariable.forType(type);
-      return new EagerReferenceBound(eagerBound);
-    }
-    return new LazyParameterBound(type);
+    return new EagerReferenceBound(ReferenceType.forType(type));
+  }
+
+  /**
+   * Returns true if the given (reflection) type is a non-generic member class of a generic class,
+   * as in {@code Outer<String>.Inner}. Reflection represents such a type as a parameterized type
+   * whose raw type has no type parameters.
+   *
+   * @param type a reflection type
+   * @return true if {@code type} is a non-generic member class of a generic class
+   */
+  /*package*/ static boolean isNonGenericMemberClass(java.lang.reflect.Type type) {
+    return type instanceof java.lang.reflect.ParameterizedType
+        && ((Class<?>) ((java.lang.reflect.ParameterizedType) type).getRawType())
+                .getTypeParameters()
+                .length
+            == 0;
   }
 
   /**
    * Applies the given substitution to this type bound by replacing type variables.
+   *
+   * <p>If the substitution changes nothing in this bound, the result should be this bound itself,
+   * so that a caller can detect a change by comparing the result to this bound with {@code ==}.
+   * Comparing with {@code equals} would not detect a change to only the bounds of a type variable,
+   * because copies of a type variable are equal even if their bounds differ. A result that is a new
+   * object for the same bound is correct, but makes callers create needless copies.
    *
    * @param substitution the type substitution
    * @return this bound with the type after the substitution has been applied
@@ -119,12 +154,17 @@ public abstract class ParameterBound {
   public abstract List<TypeVariable> getTypeParameters();
 
   /**
-   * Returns true if the given (reflection) type reference represents a type in which a type
-   * variable occurs.
+   * Returns true if the given (reflection) type has a type variable that requires a lazy bound.
+   * Such a type variable is a member of {@code variableSet}, or a type variable whose bound has
+   * such a type variable. Either would make an eager bound recursive.
    *
-   * @param type the reflection type
-   * @param variableSet the set of variables
-   * @return true if the type has a type variable, and false otherwise
+   * <p>Owner types are examined, because the conversion of a reflection type to a {@link
+   * ReferenceType} keeps the owner type of a member class, as in {@code Outer<T>.Inner}. An eager
+   * bound {@code Comparable<Outer<T>.Inner>} for {@code T} would be recursive.
+   *
+   * @param type a reflection type
+   * @param variableSet the type variables bound by the type
+   * @return true if the type has a type variable that requires a lazy bound
    */
   private static boolean hasTypeVariable(
       java.lang.reflect.Type type, Set<java.lang.reflect.TypeVariable<?>> variableSet) {
@@ -143,6 +183,11 @@ public abstract class ParameterBound {
     }
     if (type instanceof java.lang.reflect.ParameterizedType) {
       java.lang.reflect.ParameterizedType pt = (java.lang.reflect.ParameterizedType) type;
+      // The owner type is null for a top-level class, and a Class for a static nested class.
+      java.lang.reflect.Type ownerType = pt.getOwnerType();
+      if (ownerType != null && hasTypeVariable(ownerType, variableSet)) {
+        return true;
+      }
       for (java.lang.reflect.Type argType : pt.getActualTypeArguments()) {
         if (hasTypeVariable(argType, variableSet)) {
           return true;
