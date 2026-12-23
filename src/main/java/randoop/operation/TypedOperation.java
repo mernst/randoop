@@ -87,20 +87,17 @@ public abstract class TypedOperation implements Operation, Comparable<TypedOpera
 
   /**
    * Sets the specification of {@code operation} to the one derived from the annotations on the
-   * method that {@code operation} calls. Does nothing if {@code operation} is null.
+   * method that {@code operation} calls.
    *
    * <p>This is done only for a freshly-created operation. An operation derived from another one
    * (say, by {@link #substitute}) inherits the specification of the operation it was derived from.
    *
-   * @param operation an operation whose {@link CallableOperation} is a {@link MethodCall}, or null
+   * @param operation an operation whose {@link CallableOperation} is a {@link MethodCall}
    * @throws RandoopSpecificationError if a specification derived from the annotations does not
    *     compile
    */
-  private static void setSpecificationFromAnnotations(@Nullable TypedClassOperation operation)
+  public static void setSpecificationFromAnnotations(TypedClassOperation operation)
       throws RandoopSpecificationError {
-    if (operation == null) {
-      return;
-    }
     Method m = ((MethodCall) operation.getOperation()).getMethod();
     String className = m.getDeclaringClass().getName();
     OperationSpecification operationSpec = specificationFromAnnotations(m, className);
@@ -477,7 +474,20 @@ public abstract class TypedOperation implements Operation, Comparable<TypedOpera
    *     not compile
    */
   public static TypedClassOperation forMethod(Method method) throws RandoopSpecificationError {
+    TypedClassOperation result = forMethodWithoutSpecification(method);
+    setSpecificationFromAnnotations(result);
+    return result;
+  }
 
+  /**
+   * Constructs a {@link TypedOperation} for a method object, ignoring the method's annotations.
+   * Unlike {@link #forMethod}, this can be used for a method whose signature mentions a type that
+   * no other class can name.
+   *
+   * @param method the reflective method object
+   * @return the typed operation for the given method, with no specification
+   */
+  public static TypedClassOperation forMethodWithoutSpecification(Method method) {
     List<Type> methodParamTypes =
         CollectionsPlume.mapList(Type::forType, method.getGenericParameterTypes());
 
@@ -486,10 +496,7 @@ public abstract class TypedOperation implements Operation, Comparable<TypedOpera
       Class<?> enclosingClass = declaringClass.getEnclosingClass();
       if (enclosingClass != null && enclosingClass.isEnum()) {
         // is a method in anonymous class for enum constant
-        TypedClassOperation anonEnumOperation =
-            getAnonEnumOperation(method, methodParamTypes, enclosingClass);
-        setSpecificationFromAnnotations(anonEnumOperation);
-        return anonEnumOperation;
+        return getAnonEnumOperation(method, methodParamTypes, enclosingClass);
       }
     }
 
@@ -502,26 +509,22 @@ public abstract class TypedOperation implements Operation, Comparable<TypedOpera
     paramTypes.addAll(methodParamTypes);
     TypeTuple inputTypes = new TypeTuple(paramTypes);
     Type outputType = Type.forType(method.getGenericReturnType());
-    TypedClassOperation result =
-        outputType.isVariable()
-            ? new TypedClassOperationWithCast(op, declaringType, inputTypes, outputType)
-            : new TypedClassOperation(op, declaringType, inputTypes, outputType);
-    setSpecificationFromAnnotations(result);
-    return result;
+    return outputType.isVariable()
+        ? new TypedClassOperationWithCast(op, declaringType, inputTypes, outputType)
+        : new TypedClassOperation(op, declaringType, inputTypes, outputType);
   }
 
   /**
    * Constructs a {@link TypedOperation} for an enum from a method object that is a member of an
-   * anonymous class for an enum constant. Will return null if no matching method is found in the
-   * enum.
+   * anonymous class for an enum constant.
    *
    * @param method the method of the anonymous class
    * @param methodParamTypes the parameter types of the method
    * @param enumClass the declaring class
-   * @return the typed operation for the given method, null if no matching method is found in {@code
-   *     enumClass}
+   * @return the typed operation for the given method
+   * @throws RandoopBug if no matching method is found in {@code enumClass}
    */
-  private static @Nullable TypedClassOperation getAnonEnumOperation(
+  private static TypedClassOperation getAnonEnumOperation(
       Method method, List<Type> methodParamTypes, Class<?> enumClass) {
     ClassOrInterfaceType enumType = ClassOrInterfaceType.forClass(enumClass);
 

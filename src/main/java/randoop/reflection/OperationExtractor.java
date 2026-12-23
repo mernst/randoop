@@ -552,11 +552,24 @@ public class OperationExtractor extends DefaultClassVisitor {
    * @param operation the operation to add
    */
   private void addIfAccessible(TypedClassOperation operation) {
-    if (typesAreAccessible(operation, accessibilityPredicate)) {
+    if (typesAreAccessible(operation)) {
       operations.add(operation);
-    } else {
-      Log.logPrintf("Will not use operation with non-accessible type: %s%n", operation);
     }
+  }
+
+  /**
+   * Returns true if each input and output type of {@code operation} is accessible. Logs a message
+   * if not.
+   *
+   * @param operation an operation
+   * @return true if each input and output type of {@code operation} is accessible
+   */
+  private boolean typesAreAccessible(TypedClassOperation operation) {
+    if (typesAreAccessible(operation, accessibilityPredicate)) {
+      return true;
+    }
+    Log.logPrintf("Will not use operation with non-accessible type: %s%n", operation);
+    return false;
   }
 
   /**
@@ -604,6 +617,9 @@ public class OperationExtractor extends DefaultClassVisitor {
     }
     assertSubtypeOfDeclaringType(operation);
     if (!omitPredicate.shouldOmit(operation)) {
+      if (!typesAreAccessible(operation)) {
+        return;
+      }
       if (operationSpecifications != null) {
         ExecutableSpecification execSpec =
             operationSpecifications.getExecutableSpecification(constructor);
@@ -615,7 +631,7 @@ public class OperationExtractor extends DefaultClassVisitor {
         Log.logPrintln(
             "OperationExtractor.visit: add operation " + StringsPlume.toStringAndClass(operation));
       }
-      addIfAccessible(operation);
+      operations.add(operation);
     } else {
       if (debug) {
         Log.logPrintf(
@@ -645,7 +661,8 @@ public class OperationExtractor extends DefaultClassVisitor {
     if (!reflectionPredicate.test(method)) {
       return;
     }
-    TypedClassOperation operation = instantiateTypes(TypedOperation.forMethod(method));
+    TypedClassOperation operation =
+        instantiateTypes(TypedOperation.forMethodWithoutSpecification(method));
     if (debug) {
       Log.logPrintln("OperationExtractor.visit: operation=" + operation);
     }
@@ -674,6 +691,13 @@ public class OperationExtractor extends DefaultClassVisitor {
       Log.logPrintln("OperationExtractor.visit: operation is now " + operation);
     }
 
+    // Test this before creating a specification.  A specification does not compile if it mentions a
+    // type that is not accessible.
+    if (!typesAreAccessible(operation)) {
+      return;
+    }
+
+    TypedOperation.setSpecificationFromAnnotations(operation);
     if (operationSpecifications != null) {
       ExecutableSpecification execSpec = operationSpecifications.getExecutableSpecification(method);
       if (!execSpec.isEmpty()) {
@@ -683,7 +707,7 @@ public class OperationExtractor extends DefaultClassVisitor {
     if (debug) {
       Log.logPrintln("OperationExtractor.visit: add operation " + operation);
     }
-    addIfAccessible(operation);
+    operations.add(operation);
   }
 
   /**

@@ -19,11 +19,8 @@ import randoop.condition.specification.Precondition;
 import randoop.condition.specification.Property;
 import randoop.condition.specification.ThrowsCondition;
 import randoop.main.GenInputsAbstract;
-import randoop.reflection.AccessibilityPredicate;
-import randoop.reflection.AccessibilityPredicate.PackageAccessibilityPredicate;
 import randoop.reflection.RawSignature;
 import randoop.types.ClassOrInterfaceType;
-import randoop.types.Type;
 import randoop.util.Log;
 import randoop.util.Util;
 
@@ -248,9 +245,7 @@ public final class SpecificationTranslator {
 
   /**
    * Create the {@link ExecutableSpecification} object for the given {@link OperationSpecification}
-   * using this {@link SpecificationTranslator}. Returns an empty specification if the signature of
-   * {@code executable} mentions a type that an expression method cannot name, such as a private
-   * type. No test can call {@code executable} directly.
+   * using this {@link SpecificationTranslator}.
    *
    * @param executable the {@code java.lang.reflect.AccessibleObject} for the operation to translate
    * @param specification the specification to translate
@@ -261,34 +256,11 @@ public final class SpecificationTranslator {
   public static ExecutableSpecification createExecutableSpecification(
       Executable executable, OperationSpecification specification, SequenceCompiler compiler)
       throws RandoopSpecificationError {
-    if (!canNameTypes(getExpressionSignature(executable, true))) {
-      Log.logPrintf("Ignoring specification that mentions an inaccessible type: %s%n", executable);
-      return new ExecutableSpecification();
-    }
     SpecificationTranslator st = createTranslator(executable, specification, compiler);
     return new ExecutableSpecification(
         st.getGuardExpressions(specification.getPreconditions()),
         st.getReturnConditions(specification.getPostconditions()),
         st.getThrowsConditions(specification.getThrowsConditions()));
-  }
-
-  /**
-   * Returns true if code in the package of {@code signature} can name each parameter type of {@code
-   * signature}.
-   *
-   * @param signature the signature of an expression method
-   * @return true if code in the package of {@code signature} can name each of its parameter types
-   */
-  private static boolean canNameTypes(RawSignature signature) {
-    String packageName = signature.getPackageName();
-    AccessibilityPredicate accessibility =
-        new PackageAccessibilityPredicate(packageName == null ? "" : packageName);
-    for (Class<?> parameterType : signature.getParameterTypes()) {
-      if (!accessibility.isAccessible(Type.forClass(parameterType))) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /**
