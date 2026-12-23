@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static randoop.reflection.AccessibilityPredicate.IS_PUBLIC;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,8 +18,11 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.checker.signature.qual.ClassGetName;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import randoop.condition.RandoopSpecificationError;
+import randoop.main.GenInputsAbstract;
 import randoop.main.RandoopClassNameError;
 import randoop.main.ThrowClassNameError;
 import randoop.operation.TypedClassOperation;
@@ -50,10 +55,16 @@ import randoop.types.ClassOrInterfaceType;
  * NBase} declares {@code n()} but does not implement {@code NInterface}, which declares {@code
  * n()}.
  *
+ * <p>Class {@code p.HBase} declares {@code hidden()} and {@code visible()}. Its subclass {@code
+ * p.HChild} overrides both, and {@code HChild.hidden()} returns a type that a test cannot name.
+ *
  * <p>Public class {@code p.SChild} extends non-public class {@code p.SBase}, which declares the
  * static method {@code s()}.
  */
 public class OmitMethodsTest {
+
+  /** Holds a file that lists methods. */
+  @Rule public TemporaryFolder tempFolder = new TemporaryFolder();
 
   /** The names of the classes under test. */
   private static final List<@ClassGetName String> CLASSNAMES =
@@ -230,6 +241,56 @@ public class OmitMethodsTest {
             .getOmitMethodsPredicate()
             .shouldOmit(
                 TypedOperation.forMethod(Comparable.class.getMethod("compareTo", Object.class))));
+  }
+
+  /**
+   * Omitting a method also omits the method that it overrides, even if a test cannot call the
+   * omitted method directly because its signature mentions an inaccessible type.
+   */
+  @Test
+  public void testInaccessibleSignature() throws Exception {
+    List<@ClassGetName String> classnames =
+        Arrays.asList(
+            "randoop.reflection.omitinputs.p.HBase", "randoop.reflection.omitinputs.p.HChild");
+    Collection<TypedOperation> operations = createModel(classnames, null).getOperations();
+    assertHasMethod("HBase.hidden", operations);
+    assertDoesNotHaveMethod("HChild.hidden", operations);
+
+    operations = createModel(classnames, P + "HChild\\.hidden\\(\\)").getOperations();
+    assertDoesNotHaveMethod("HBase.hidden", operations);
+    assertDoesNotHaveMethod("HChild.hidden", operations);
+    assertHasMethod("HBase.visible", operations);
+    assertHasMethod("HChild.visible", operations);
+  }
+
+  /** Like {@link #testInaccessibleSignature}, but for methods listed in a file. */
+  @Test
+  public void testInaccessibleSignatureInMethodlist() throws Exception {
+    Path originalMethodlist = GenInputsAbstract.methodlist;
+    Path methodlist = tempFolder.newFile("methodlist.txt").toPath();
+    String prefix = "randoop.reflection.omitinputs.p.";
+    Files.write(
+        methodlist,
+        Arrays.asList(
+            prefix + "HBase.hidden()",
+            prefix + "HBase.visible()",
+            prefix + "HChild.hidden()",
+            prefix + "HChild.visible()"));
+    try {
+      GenInputsAbstract.methodlist = methodlist;
+      List<@ClassGetName String> noClasses = Collections.emptyList();
+      Collection<TypedOperation> operations = createModel(noClasses, null).getOperations();
+      assertHasMethod("HBase.hidden", operations);
+      assertDoesNotHaveMethod("HChild.hidden", operations);
+
+      operations = createModel(noClasses, P + "HChild\\.hidden\\(\\)").getOperations();
+      assertDoesNotHaveMethod("HBase.hidden", operations);
+      assertDoesNotHaveMethod("HChild.hidden", operations);
+      assertHasMethod("HBase.visible", operations);
+      assertHasMethod("HChild.visible", operations);
+    } finally {
+      GenInputsAbstract.methodlist = originalMethodlist;
+    }
   }
 
   @Test

@@ -901,9 +901,14 @@ public final class OperationModel {
             TypedClassOperation operation =
                 signatureToOperation(sig, accessibility, reflectionPredicate);
             if (omitMethodsPredicate.shouldOmit(operation)) {
+              // This is recorded even if a type in the signature is not accessible, because a call
+              // to
+              // a method that the omitted method overrides can dispatch to the omitted method.
               omittedOperations.add(operation);
-            } else {
+            } else if (OperationExtractor.typesAreAccessible(operation, accessibility)) {
               result.add(operation);
+            } else {
+              System.out.printf("Ignoring %s that mentions a non-accessible type%n", sig);
             }
           } catch (FailedPredicateException e) {
             System.out.printf("Ignoring %s that failed predicate: %s%n", sig, e.getMessage());
@@ -920,13 +925,14 @@ public final class OperationModel {
   /**
    * Given a signature, returns the method or constructor it represents.
    *
+   * <p>Does not test whether a type in the signature is accessible.
+   *
    * @param signature the operation's signature, in Randoop's format
    * @param accessibility the accessibility predicate
    * @param reflectionPredicate the reflection predicate
    * @return the method or constructor that the signature represents
    * @throws FailedPredicateException if the accessibility or reflection predicate returns false on
-   *     the class or the method or constructor, or if the accessibility predicate returns false on
-   *     a type in its signature
+   *     the class or the method or constructor
    * @throws SignatureParseException if the signature cannot be parsed
    * @throws RandoopSpecificationError if a specification derived from the method's annotations does
    *     not compile
@@ -944,15 +950,11 @@ public final class OperationModel {
               "accessibleObject is null for %s, typically due to predicates: %s, %s",
               signature, accessibility, reflectionPredicate));
     }
-    TypedClassOperation operation =
-        accessibleObject instanceof Constructor
-            ? TypedOperation.forConstructor((Constructor<?>) accessibleObject)
-            : TypedOperation.forMethod((Method) accessibleObject);
-    if (!OperationExtractor.typesAreAccessible(operation, accessibility)) {
-      throw new FailedPredicateException(
-          "Ignoring signature " + signature + " that mentions a non-accessible type");
+    if (accessibleObject instanceof Constructor) {
+      return TypedOperation.forConstructor((Constructor<?>) accessibleObject);
+    } else {
+      return TypedOperation.forMethod((Method) accessibleObject);
     }
-    return operation;
   }
 
   /**
