@@ -654,6 +654,27 @@ public class AccessibilityTest {
     }
   }
 
+  /**
+   * A class inherits a member whose type is a type variable with an inaccessible bound, if the type
+   * argument is accessible.
+   */
+  @Test
+  public void inheritedWithInaccessibleBound() throws RandoopSpecificationError {
+    Set<String> actual = signatures(InaccessibleTypesInput.BoundedSub.class, IS_PUBLIC);
+    for (String name : new String[] {"<get>(bounded)", "<set>(bounded)", "getBounded"}) {
+      assertTrue(name + " in " + actual, hasOperation(actual, name));
+    }
+  }
+
+  /** Randoop ignores a method whose specification mentions a type that a test cannot name. */
+  @Test
+  public void specificationThatMentionsInaccessibleType() throws RandoopSpecificationError {
+    Set<String> actual = signatures(InaccessibleTypesInput.PrivateSpecification.class, IS_PUBLIC);
+    assertTrue(actual.toString(), hasOperation(actual, "ownMethod"));
+    assertFalse(actual.toString(), hasOperation(actual, "takesPrivate"));
+    assertFalse(actual.toString(), hasOperation(actual, "returnsPrivate"));
+  }
+
   /** Randoop uses a member that mentions an inaccessible type only if the test can name it. */
   @Test
   public void membersThatMentionInaccessibleTypes() throws RandoopSpecificationError {

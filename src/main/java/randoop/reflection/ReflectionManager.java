@@ -2,12 +2,7 @@ package randoop.reflection;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-import java.lang.reflect.TypeVariable;
-import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,6 +23,11 @@ import randoop.util.Log;
  * <p>Visits nothing if the class does not satisfy the predicate, because source code cannot name
  * the class. Source code can use a member of such a class through an accessible subclass that
  * inherits the member; visiting the subclass visits the member.
+ *
+ * <p>Visits a member that satisfies the predicate even if its declaration mentions a type that does
+ * not. The type of a member that a class inherits can be accessible even if its declared type is
+ * not, and a visitor might need to know about a member that a test cannot use. Each visitor is
+ * responsible for checking each type that it uses.
  *
  * <p>For a non-enum class, visits:
  *
@@ -52,12 +52,7 @@ import randoop.util.Log;
  */
 public class ReflectionManager {
 
-  /**
-   * The accessibility predicate for classes and class members.
-   *
-   * <p>DO NOT use this field directly (except on classes)! Instead, call the methods {@code
-   * isAccessible()} that are defined in this class.
-   */
+  /** The accessibility predicate for classes and class members. */
   private final AccessibilityPredicate predicate;
 
   /** The visitors to apply. */
@@ -148,7 +143,7 @@ public class ReflectionManager {
       for (Method m : deterministicMethods) {
         Log.logPrintf("ReflectionManager.apply considering method %s%n", m);
         methods.add(m);
-        if (isAccessible(m)) {
+        if (predicate.isAccessible(m)) {
           Log.logPrintf("ReflectionManager applying %s to method %s%n", visitor, m);
           applyTo(visitor, m);
         } else {
@@ -160,7 +155,7 @@ public class ReflectionManager {
       for (Method m : ClassDeterministic.getDeclaredMethods(c)) {
         // if not duplicate and satisfies predicate
         if (!methods.contains(m)) {
-          if (isAccessible(m)) {
+          if (predicate.isAccessible(m)) {
             applyTo(visitor, m);
           } else {
             Log.logPrintln("ReflectionManager.apply: declared method " + m + " is not accessible");
@@ -171,7 +166,7 @@ public class ReflectionManager {
 
       // Constructors
       for (Constructor<?> co : ClassDeterministic.getDeclaredConstructors(c)) {
-        if (isAccessible(co)) {
+        if (predicate.isAccessible(co)) {
           applyTo(visitor, co);
         }
       }
@@ -189,14 +184,14 @@ public class ReflectionManager {
       Set<String> declaredNames = new TreeSet<>();
       for (Field f : ClassDeterministic.getDeclaredFields(c)) { // for fields declared by c
         declaredNames.add(f.getName());
-        if (isAccessible(f)) {
+        if (predicate.isAccessible(f)) {
           applyTo(visitor, f);
         }
       }
       for (Field f : ClassDeterministic.getFields(c)) { // for all public fields of c
         // keep a field that satisfies filter, and is not inherited and shadowed by
         // local declaration
-        if (!declaredNames.contains(f.getName()) && isAccessible(f)) {
+        if (!declaredNames.contains(f.getName()) && predicate.isAccessible(f)) {
           applyTo(visitor, f);
         }
       }
@@ -237,7 +232,7 @@ public class ReflectionManager {
     }
     // get methods that are explicitly declared in the enum
     for (Method m : ClassDeterministic.getDeclaredMethods(c)) {
-      if (isAccessible(m)) {
+      if (predicate.isAccessible(m)) {
         if (!m.getName().equals("values") && !m.getName().equals("valueOf")) {
           applyTo(visitor, m);
         }
@@ -245,7 +240,7 @@ public class ReflectionManager {
     }
     // Get any inherited methods also declared in anonymous class of some constant.
     for (Method m : ClassDeterministic.getMethods(c)) {
-      if (isAccessible(m)) {
+      if (predicate.isAccessible(m)) {
         Set<Method> methodSet = overrideMethods.get(m.getName());
         if (methodSet != null) {
           for (Method method : methodSet) {
@@ -336,128 +331,5 @@ public class ReflectionManager {
    */
   private void visitAfter(ClassVisitor v, Class<?> c) {
     v.visitAfter(c);
-  }
-
-  /**
-   * Returns true if a method, its parameter types, and its return type are all accessible.
-   *
-   * @param m the method to check for accessibility
-   * @return true if the method, each parameter type, and the return type are all accessible; and
-   *     false otherwise
-   */
-  private boolean isAccessible(Method m) {
-    if (!predicate.isAccessible(m)) {
-      Log.logPrintf("Will not use non-accessible method: %s%n", m.toGenericString());
-      return false;
-    }
-    if (!isAccessible(m.getGenericReturnType())) {
-      Log.logPrintf(
-          "Will not use method with non-accessible return type: %s%n", m.toGenericString());
-      return false;
-    }
-    for (Type p : m.getGenericParameterTypes()) {
-      if (!isAccessible(p)) {
-        Log.logPrintf(
-            "Will not use method with non-accessible parameter %s: %s%n", p, m.toGenericString());
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /**
-   * Returns true if a constructor and each of its parameter types are accessible.
-   *
-   * @param c the constructor
-   * @return true if the constructor and each parameter type are accessible; false, otherwise
-   */
-  private boolean isAccessible(Constructor<?> c) {
-    if (!predicate.isAccessible(c)) {
-      Log.logPrintf("Will not use non-accessible constructor: %s%n", c.toGenericString());
-      return false;
-    }
-    for (Type p : c.getGenericParameterTypes()) {
-      if (!isAccessible(p)) {
-        Log.logPrintf(
-            "Will not use constructor with non-accessible parameter %s: %s%n",
-            p, c.toGenericString());
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /**
-   * Returns true if a field and the erasure of its type are both accessible.
-   *
-   * <p>Ignores the type arguments of the field's type, because a class that inherits the field from
-   * a raw type inherits it with an erased type (JLS section 4.8). Each visitor is responsible for
-   * checking the type arguments.
-   *
-   * @param f the field
-   * @return true if the field and the erasure of its type are both accessible
-   */
-  private boolean isAccessible(Field f) {
-    if (!predicate.isAccessible(f)) {
-      Log.logPrintf("Will not use non-accessible field: %s%n", f.toGenericString());
-      return false;
-    }
-    if (!isAccessible(f.getType())) {
-      Log.logPrintf("Will not use field with non-accessible type: %s%n", f.toGenericString());
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Returns true if a {@code java.lang.reflect.Type} is a type accessible to the generated tests:
-   * every class that the type mentions is accessible. A type variable is accessible even if its
-   * bound mentions an inaccessible class; see {@link
-   * AccessibilityPredicate#isAccessible(randoop.types.Type)}.
-   *
-   * @param type the type to check
-   * @return true if the type is accessible, false otherwise
-   */
-  private boolean isAccessible(Type type) {
-    if (type instanceof GenericArrayType) {
-      return isAccessible(((GenericArrayType) type).getGenericComponentType());
-    } else if (type instanceof ParameterizedType) {
-      if (!isAccessible(((ParameterizedType) type).getRawType())) {
-        return false;
-      }
-      Type ownerType = ((ParameterizedType) type).getOwnerType();
-      if (ownerType != null && !isAccessible(ownerType)) {
-        return false;
-      }
-      for (Type argType : ((ParameterizedType) type).getActualTypeArguments()) {
-        if (!isAccessible(argType)) {
-          return false;
-        }
-      }
-      return true;
-    } else if (type instanceof TypeVariable) {
-      return true;
-    } else if (type instanceof WildcardType) {
-      for (Type bound : ((WildcardType) type).getUpperBounds()) {
-        if (!isAccessible(bound)) {
-          return false;
-        }
-      }
-      for (Type bound : ((WildcardType) type).getLowerBounds()) {
-        if (!isAccessible(bound)) {
-          return false;
-        }
-      }
-      return true;
-    }
-    // If type is none of the types above, then it is a Class<?>.
-    Class<?> rawType = (Class<?>) type;
-    // An array class has no declaring class, so the predicate must test the element class.
-    for (Class<?> componentType = rawType.getComponentType();
-        componentType != null;
-        componentType = componentType.getComponentType()) {
-      rawType = componentType;
-    }
-    return predicate.isAccessible(rawType);
   }
 }

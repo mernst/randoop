@@ -3,6 +3,7 @@ package randoop.reflection.accessibilitytest;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.NonNull;
 import randoop.reflection.AccessibilityTest;
 
 /** Input class for {@link AccessibilityTest}. */
@@ -139,5 +140,31 @@ public class InaccessibleTypesInput {
     private static final long serialVersionUID = 0;
 
     public GenericHiddenMap() {}
+  }
+
+  /** An accessible subclass of an inaccessible class. */
+  public static class HiddenChild extends Hidden {}
+
+  /** A generic class whose type parameter has an inaccessible bound. */
+  public static class BoundedBase<T extends Hidden> {
+    public T bounded;
+
+    public T getBounded() {
+      return bounded;
+    }
+  }
+
+  /** An accessible class that instantiates an inaccessible bound with an accessible type. */
+  public static class BoundedSub extends BoundedBase<HiddenChild> {}
+
+  /** A class whose specification mentions types that no other class can name. */
+  public static class PrivateSpecification {
+    public void takesPrivate(@NonNull Private p, @NonNull String s) {}
+
+    public @NonNull Private returnsPrivate() {
+      return new Private();
+    }
+
+    public void ownMethod() {}
   }
 }
